@@ -2475,9 +2475,9 @@ function drawChart(canvasId, type, labels, data, color, palette){
 <script>
 (function(){
   /* >>> Roll the calendar forward once a year: change this number (e.g. to 2028).
-     Years before it move into the Archive menu and open read-only. <<< */
-  window.ACTIVE_YEAR = 2027;
-  window.CAL_YEAR = 0; /* 0 = All years (opens on every year together) */
+     Years before it move into the Archive menu and open read-only. 2026 and 2027 show as two pills, in order. <<< */
+  window.ACTIVE_YEAR = 2026;
+  window.CAL_YEAR = window.ACTIVE_YEAR;
 
   var ISO = /^\d{4}-\d{2}-\d{2}$/;
   var archiveUnlocked = false;
@@ -2490,7 +2490,8 @@ function drawChart(canvasId, type, labels, data, color, palette){
     var l = (r.planned_global_launch||'').trim(), p = (r.planned_production_date||'').trim();
     if(ISO.test(l)) return +l.slice(0,4);
     if(ISO.test(p)) return +p.slice(0,4);
-    return window.ACTIVE_YEAR;
+    /* games with no dates follow whichever current/future year is open */
+    return window.CAL_YEAR >= window.ACTIVE_YEAR ? window.CAL_YEAR : window.ACTIVE_YEAR;
   };
   function inArchiveYear(){ return window.CAL_YEAR > 0 && window.CAL_YEAR < window.ACTIVE_YEAR; }
   function isLocked(){ return inArchiveYear() && !archiveUnlocked; }
@@ -2504,23 +2505,16 @@ function drawChart(canvasId, type, labels, data, color, palette){
   panel.insertBefore(banner, oldBar);
 
   function allYears(){
-    var ys = {}; ys[window.ACTIVE_YEAR] = 1;
+    var ys = {}; ys[window.ACTIVE_YEAR] = 1; ys[window.ACTIVE_YEAR + 1] = 1;
     (state.release_calendar||[]).forEach(function(r){ ys[window.calYearOf(r)] = 1; });
     return Object.keys(ys).map(Number).sort(function(a,b){ return a-b; });
   }
   function renderYearBar(){
-    var ys = allYears();
-    var current = ys.filter(function(y){ return y >= window.ACTIVE_YEAR; });
-    var past = ys.filter(function(y){ return y < window.ACTIVE_YEAR; }).reverse();
-    var h = '<span class="ff-label">Year</span>';
-    current.forEach(function(y){
+    /* one pill per year, oldest first (older years than ACTIVE_YEAR open read-only) */
+    var h = '';
+    allYears().forEach(function(y){
       h += '<button type="button" class="yr-pill' + (y === window.CAL_YEAR ? ' active' : '') + '" data-year="' + y + '">' + y + '</button>';
     });
-    h += '<button type="button" class="yr-pill' + (window.CAL_YEAR === 0 ? ' active' : '') + '" data-year="0">All years</button>';
-    h += '<select id="calArchiveSelect" class="yr-archive' + (inArchiveYear() ? ' active' : '') + '" aria-label="Archived years">';
-    h += '<option value="">Archive' + (past.length ? '' : ' (empty)') + '</option>';
-    past.forEach(function(y){ h += '<option value="' + y + '"' + (y === window.CAL_YEAR ? ' selected' : '') + '>' + y + '</option>'; });
-    h += '</select>';
     yearBar.innerHTML = h;
   }
   function renderBanner(){
@@ -2564,5 +2558,101 @@ function drawChart(canvasId, type, labels, data, color, palette){
 })();
 </script>
 <!-- DESIGN-V3:END -->
+
+<!-- DESIGN-V4:START -->
+<style>
+  /* ============ Eye-comfort palette + highlighted top bar ============ */
+  :root{
+    --navy:#2F5D62; --navy-light:#4F8A8B; --navy-pale:#E2EEEA;
+    --text:#26332F; --muted:#6B7872; --border:#DBE2DC; --bg:#EFF2EC; --col-sep:#E3E8E2;
+    --header-dark:#17383C; --header-mid:#2F5D62;
+    --green-bg:#D9EDDF; --green-fg:#2A6B43;
+    --yellow-bg:#F6EBC8; --yellow-fg:#7A5A12;
+    --red-bg:#F3D9D2;   --red-fg:#8E3A2A;
+    --purple-bg:#E4E1F2; --purple-fg:#4B4490;
+    --gray-bg:#E6E8E4;  --gray-fg:#4A524E;
+    --blue-bg:#D8E6EE;  --blue-fg:#2B5F7E;
+    --card:#FBFCF9;
+  }
+  body{background:var(--bg);color:var(--text);font-size:14px;}
+  #pinGate{background:linear-gradient(135deg,#17383C,#2F5D62 60%,#4F8A8B);}
+
+  /* top bar: strong, deep teal with a warm accent line */
+  #app > header{
+    background:linear-gradient(115deg,#12302F 0%,#1D4A4D 55%,#2F6B6B 100%);
+    color:#fff;padding:20px 32px;border-bottom:3px solid #E3B04B;
+    box-shadow:0 4px 16px rgba(18,48,47,.25);position:relative;z-index:5;
+  }
+  #app > header h1{color:#fff;font-size:22px;font-weight:800;letter-spacing:-.01em;}
+  #app > header .sub{color:#B9D6D1;font-size:12.5px;}
+  .header-logo{border-left:1px solid rgba(255,255,255,.25);}
+  .header-logo .mark{color:#E3B04B;font-size:18px;}
+  .header-logo .word{color:#fff;}
+  .sync-online{background:rgba(120,210,150,.2);color:#B8F0CC;border:1px solid rgba(120,210,150,.4);}
+  .sync-local{background:rgba(227,176,75,.2);color:#F6DC9C;border:1px solid rgba(227,176,75,.4);}
+  .mode-editor-badge{background:rgba(255,255,255,.16);color:#fff;border:1px solid rgba(255,255,255,.3);}
+  .mode-viewer-badge{background:rgba(255,255,255,.16);color:#fff;border:1px solid rgba(255,255,255,.3);}
+  .lockBtn{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.35);color:#fff;}
+  .lockBtn:hover{background:rgba(255,255,255,.26);}
+
+  /* navigation: dark bar, bright active tab */
+  #app > nav{background:#1B4044;border-bottom:none;padding:10px 32px;gap:6px;box-shadow:0 2px 8px rgba(18,48,47,.12);}
+  #app > nav button{color:#BFD9D4;font-size:13.5px;padding:9px 20px;border-radius:999px;}
+  #app > nav button:hover{background:rgba(255,255,255,.1);color:#fff;}
+  #app > nav button.active{background:#F3F6F0;color:#17383C;font-weight:800;box-shadow:0 2px 8px rgba(0,0,0,.2);}
+
+  /* buttons, inputs */
+  .btn{background:var(--navy);}
+  .btn:hover{background:var(--navy-light);}
+  .btn.secondary{background:var(--card);color:var(--text);border:1px solid #C9D3CC;}
+  .btn.secondary:hover{background:#E9EEE7;}
+  .search,.calendar-filterbar select{background:var(--card);border:1px solid #C9D3CC;}
+  .search:focus{border-color:var(--navy-light);box-shadow:0 0 0 3px rgba(79,138,139,.2);}
+  .panel-head h2{color:var(--text);}
+
+  /* year pills */
+  .yr-pill{background:var(--card);border:1px solid #C9D3CC;color:var(--text);font-size:15px;padding:8px 22px;}
+  .yr-pill:hover{background:#E9EEE7;}
+  .yr-pill.active{background:var(--navy);border-color:var(--navy);color:#fff;box-shadow:0 2px 8px rgba(47,93,98,.3);}
+  .yr-archive{background:var(--card);border-color:#B7C4BC;}
+  .yr-archive.active{background:var(--navy-pale);border-color:var(--navy);color:var(--navy);}
+
+  /* table: soft, low-glare surfaces */
+  #calendarTableWrap{background:var(--card);border:1px solid var(--border);box-shadow:0 4px 16px rgba(38,51,47,.07);}
+  #table-release_calendar{font-size:13px;}
+  #table-release_calendar thead th{background:#E6ECE5;color:#4D5B55;border-bottom:1px solid #D2DBD3;border-right:1px solid #DAE2DA !important;}
+  #table-release_calendar thead th.sortable:hover{background:#DAE3D9;color:var(--text);}
+  .col-resize-handle:hover,.col-resize-handle:active{background:rgba(47,93,98,.3);}
+  #table-release_calendar tbody tr.cal-row td{background:var(--card);border-bottom:1px solid #E6EBE4;padding:11px 10px;}
+  #table-release_calendar tbody tr.cal-row.alt td{background:#F5F8F1;}
+  #table-release_calendar tbody tr.cal-row:hover td{background:#E4EFEA;}
+  td input,td select,td textarea{font-size:13px;}
+  #table-release_calendar td[data-col="game_name"] input,
+  #table-release_calendar td[data-col="game_name"] .ro-field{color:var(--text);}
+  #table-release_calendar td[data-col="planned_global_launch"] input,
+  #table-release_calendar td[data-col="planned_global_launch"] .ro-field{color:var(--navy);}
+  #table-release_calendar td[data-col="product_type"] .ro-field,
+  #table-release_calendar td[data-col="product_type"] select{background:#EAEFE7;border:1px solid #D5DED5;}
+  #table-release_calendar td[data-col="demo_link"] a{color:var(--navy-light);}
+
+  #table-release_calendar tbody tr.cal-month-row td,
+  #table-release_calendar tbody tr.cal-month-row:hover td{
+    background:linear-gradient(90deg,#DCEAE4,#FBFCF9 75%);border-left:5px solid #E3B04B;border-bottom:1px solid #D2DBD3;
+  }
+  .cal-month-name{color:#1F4A4D;}
+  .cal-month-count{background:var(--card);border:1px solid #CBDAD3;color:#2F5D62;}
+  #table-release_calendar tbody tr.cal-promo-row td,
+  #table-release_calendar tbody tr.cal-promo-row:hover td{background:#F8F1DE;border-bottom:1px solid #E9DDB8;}
+  #table-release_calendar tbody tr.cal-none-row td,
+  #table-release_calendar tbody tr.cal-none-row:hover td{background:var(--card);color:#98A39D;border-bottom:1px solid #E6EBE4;}
+
+  /* other tabs */
+  thead th{background:#E6ECE5;color:#4D5B55;border-bottom:1px solid #D2DBD3;}
+  .prerelease-section thead th{color:#fff;}
+  .table-wrap,.kpi,.chart-card,.milestone-card,.gtm-card,.settings-box,.prerelease-group,.gtm-summary{background:var(--card);}
+  .gtm-card.promo-tool{background:#F1EFF8;}
+  .archive-banner{background:#F8F1DE;border-color:#E6D49C;color:#6F5310;}
+</style>
+<!-- DESIGN-V4:END -->
 </body>
 </html>
