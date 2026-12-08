@@ -2171,6 +2171,7 @@ function drawChart(canvasId, type, labels, data, color, palette){
     return '';
   }
   function fallbackYear(){
+    if(window.CAL_YEAR) return window.CAL_YEAR;
     var cur = new Date().getFullYear(), ys = {};
     (state.release_calendar||[]).forEach(function(r){ var d = effDate(r); if(d) ys[+d.slice(0,4)] = 1; });
     var arr = Object.keys(ys).map(Number);
@@ -2282,6 +2283,7 @@ function drawChart(canvasId, type, labels, data, color, palette){
       if(calendarFilters.quarter !== 'All' && row.quarter !== calendarFilters.quarter) return false;
       if(calendarFilters.stage !== 'All' && row.stage !== calendarFilters.stage) return false;
       if(calendarFilters.product_type !== 'All' && row.product_type !== calendarFilters.product_type) return false;
+      if(window.CAL_YEAR && window.calYearOf && window.calYearOf(row) !== window.CAL_YEAR) return false;
       return true;
     });
 
@@ -2366,5 +2368,201 @@ function drawChart(canvasId, type, labels, data, color, palette){
 })();
 </script>
 <!-- RELEASE-CALENDAR-MONTHLY:END -->
+
+<!-- DESIGN-V3:START -->
+<style>
+  /* ================= Fresh design: same layout, new look ================= */
+  :root{
+    --navy:#3A2DB8; --navy-light:#6C5CE7; --navy-pale:#F0EEFF;
+    --text:#1B1B2F; --muted:#7B7F96; --border:#E8EAF3; --bg:#F6F7FB;
+    --header-dark:#241C7A; --header-mid:#3A2DB8; --col-sep:#EEF0F7;
+    --green-bg:#DDF5E8; --green-fg:#14753F;
+    --yellow-bg:#FFF3D1; --yellow-fg:#8A5A00;
+    --red-bg:#FFE0DA;   --red-fg:#B3341F;
+    --purple-bg:#ECE8FF; --purple-fg:#4A3CC4;
+    --gray-bg:#EDEEF4;  --gray-fg:#4A4E66;
+    --blue-bg:#DCEBFF;  --blue-fg:#1D5BB5;
+  }
+  body{background:var(--bg);color:var(--text);}
+  #pinGate{background:linear-gradient(135deg,#241C7A,#3A2DB8 55%,#6C5CE7);}
+
+  /* top bar */
+  #app > header{background:#fff;color:var(--text);padding:16px 32px;border-bottom:1px solid var(--border);}
+  #app > header h1{font-size:19px;font-weight:700;color:var(--text);letter-spacing:-.01em;}
+  #app > header .sub{color:var(--muted);}
+  .header-logo{border-left:1px solid var(--border);}
+  .header-logo .mark{color:var(--navy-light);}
+  .header-logo .word{color:var(--navy);}
+  .sync-online{background:#DDF5E8;color:#14753F;}
+  .sync-local{background:#FFF3D1;color:#8A5A00;}
+  .mode-editor-badge{background:var(--navy-pale);color:var(--navy);}
+  .mode-viewer-badge{background:#DCEBFF;color:#1D5BB5;}
+  .lockBtn{background:#fff;border:1px solid #D9DCEB;color:var(--text);}
+  .lockBtn:hover{background:var(--bg);}
+
+  /* pill navigation */
+  #app > nav{background:#fff;border-bottom:1px solid var(--border);padding:10px 32px;gap:6px;}
+  #app > nav button{border-radius:999px;border-bottom:none;padding:8px 18px;font-size:13px;font-weight:600;color:var(--muted);}
+  #app > nav button:hover{background:var(--bg);color:var(--text);}
+  #app > nav button.active{background:var(--navy-pale);color:var(--navy);}
+
+  main{padding:28px 32px 60px;}
+  .panel-head h2{color:var(--text);font-size:24px;letter-spacing:-.015em;}
+  .panel-head p{color:var(--muted);}
+  .btn{border-radius:9px;background:var(--navy);}
+  .btn:hover{background:var(--navy-light);}
+  .btn.secondary{background:#fff;color:var(--text);border:1px solid #D9DCEB;}
+  .btn.secondary:hover{background:var(--bg);}
+  .search{border-radius:9px;border:1px solid #D9DCEB;background:#fff;}
+  .search:focus{outline:none;border-color:var(--navy-light);box-shadow:0 0 0 3px rgba(108,92,231,.15);}
+
+  /* year bar */
+  .year-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px;}
+  .ff-label{font-size:10.5px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-right:2px;}
+  .yr-pill{padding:7px 18px;border-radius:999px;border:1px solid #D9DCEB;background:#fff;font-size:14px;font-weight:700;color:var(--text);cursor:pointer;font-family:inherit;}
+  .yr-pill:hover{background:var(--bg);}
+  .yr-pill.active{background:var(--navy);border-color:var(--navy);color:#fff;}
+  .yr-archive{padding:7px 12px;border-radius:999px;border:1px dashed #B9BED6;background:#fff;font-size:13px;font-weight:600;color:var(--muted);cursor:pointer;font-family:inherit;}
+  .yr-archive.active{border-style:solid;border-color:var(--navy);color:var(--navy);background:var(--navy-pale);}
+  .archive-banner{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:#FFF6E0;border:1px solid #F3DDA4;color:#7A5200;border-radius:10px;padding:9px 14px;font-size:12.5px;font-weight:600;margin-bottom:12px;}
+  .archive-banner button{background:#fff;border:1px solid #E6CC8B;color:#7A5200;border-radius:7px;padding:4px 10px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;}
+
+  /* filter row */
+  .calendar-filterbar select{border-radius:9px;border:1px solid #D9DCEB;padding:8px 12px;font-size:12.5px;font-family:inherit;}
+
+  /* the table: one clean card */
+  #calendarTableWrap{border-radius:16px;border:1px solid var(--border);box-shadow:0 4px 18px rgba(36,28,122,.06);background:#fff;}
+  #table-release_calendar thead th{background:#F6F7FB;color:var(--muted);font-size:10.5px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;border-bottom:1px solid var(--border);border-right:1px solid #EEF0F7 !important;padding:12px 10px;}
+  #table-release_calendar thead th.sortable:hover{background:#ECEEF8;color:var(--text);}
+  .col-resize-handle:hover,.col-resize-handle:active{background:rgba(108,92,231,.3);}
+
+  #table-release_calendar tbody tr.cal-row td{background:#fff;border-bottom:1px solid #F0F1F7;padding:9px 10px;}
+  #table-release_calendar tbody tr.cal-row.alt td{background:#FBFBFE;}
+  #table-release_calendar tbody tr.cal-row:hover td{background:var(--navy-pale);}
+  #table-release_calendar td[data-col="game_name"] input,
+  #table-release_calendar td[data-col="game_name"] .ro-field{font-weight:700;color:var(--text);}
+  #table-release_calendar td[data-col="planned_global_launch"] input,
+  #table-release_calendar td[data-col="planned_global_launch"] .ro-field{font-weight:700;color:var(--navy);}
+  #table-release_calendar td[data-col="product_type"] .ro-field,
+  #table-release_calendar td[data-col="product_type"] select{background:var(--bg);border:1px solid var(--border);border-radius:999px;padding:2px 11px;}
+  #table-release_calendar td[data-col="stage"] select{border-radius:999px;padding:5px 8px;}
+  #table-release_calendar td[data-col="demo_link"] a{color:var(--navy-light);text-decoration:none;}
+  #table-release_calendar td[data-col="demo_link"] a:hover{text-decoration:underline;}
+
+  /* month headings: soft banner with a violet edge */
+  #table-release_calendar tbody tr.cal-month-row td{
+    background:linear-gradient(90deg,#EFECFF,#FFFFFF 70%);
+    border-top:none;border-bottom:1px solid var(--border);border-left:5px solid var(--navy-light);
+    padding:18px 14px 10px;
+  }
+  #table-release_calendar tbody tr.cal-month-row:hover td{background:linear-gradient(90deg,#EFECFF,#FFFFFF 70%);}
+  .cal-month-name{font-size:17px;font-weight:800;color:var(--navy);letter-spacing:-.01em;}
+  .cal-month-count{display:inline-block;font-size:11.5px;font-weight:700;color:var(--navy);background:#fff;border:1px solid #DDD8FA;border-radius:999px;padding:2px 10px;margin-left:12px;}
+  #table-release_calendar tbody tr.cal-promo-row td{background:#FFFAF0;border-top:none;border-bottom:1px solid #F5E4BC;padding:9px 14px 6px;}
+  #table-release_calendar tbody tr.cal-promo-row:hover td{background:#FFFAF0;}
+  .cal-promo-name{color:#8A5A00;}
+  #table-release_calendar tbody tr.cal-none-row td{background:#fff;color:#A4A8BD;font-style:normal;padding:11px 18px;border-bottom:1px solid #F0F1F7;}
+  #table-release_calendar tbody tr.cal-none-row:hover td{background:#fff;}
+  .cal-note{color:var(--muted);}
+
+  /* keep the other tabs in the same family */
+  thead th{background:#F6F7FB;color:var(--muted);border-bottom:1px solid var(--border);}
+  .prerelease-section thead th{color:#fff;}
+  .table-wrap{border-radius:14px;}
+  .kpi,.chart-card,.milestone-card,.gtm-card{border-radius:14px;}
+</style>
+
+<script>
+(function(){
+  /* >>> Roll the calendar forward once a year: change this number (e.g. to 2028).
+     Years before it move into the Archive menu and open read-only. <<< */
+  window.ACTIVE_YEAR = 2027;
+  window.CAL_YEAR = 0; /* 0 = All years (opens on every year together) */
+
+  var ISO = /^\d{4}-\d{2}-\d{2}$/;
+  var archiveUnlocked = false;
+  function $(id){ return document.getElementById(id); }
+  function el(tag, cls){ var d = document.createElement(tag); if(cls) d.className = cls; return d; }
+
+  /* A game belongs to the year of its Global Launch date, else its Planned
+     Production date, else the active year. */
+  window.calYearOf = function(r){
+    var l = (r.planned_global_launch||'').trim(), p = (r.planned_production_date||'').trim();
+    if(ISO.test(l)) return +l.slice(0,4);
+    if(ISO.test(p)) return +p.slice(0,4);
+    return window.ACTIVE_YEAR;
+  };
+  function inArchiveYear(){ return window.CAL_YEAR > 0 && window.CAL_YEAR < window.ACTIVE_YEAR; }
+  function isLocked(){ return inArchiveYear() && !archiveUnlocked; }
+
+  var panel = $('panel-calendar');
+  var oldBar = panel.querySelector('.calendar-filterbar');
+  var addBtn = panel.querySelector('.panel-head .toolbar button.editor-only');
+  var yearBar = el('div','year-bar');
+  var banner = el('div','archive-banner hidden');
+  panel.insertBefore(yearBar, oldBar);
+  panel.insertBefore(banner, oldBar);
+
+  function allYears(){
+    var ys = {}; ys[window.ACTIVE_YEAR] = 1;
+    (state.release_calendar||[]).forEach(function(r){ ys[window.calYearOf(r)] = 1; });
+    return Object.keys(ys).map(Number).sort(function(a,b){ return a-b; });
+  }
+  function renderYearBar(){
+    var ys = allYears();
+    var current = ys.filter(function(y){ return y >= window.ACTIVE_YEAR; });
+    var past = ys.filter(function(y){ return y < window.ACTIVE_YEAR; }).reverse();
+    var h = '<span class="ff-label">Year</span>';
+    current.forEach(function(y){
+      h += '<button type="button" class="yr-pill' + (y === window.CAL_YEAR ? ' active' : '') + '" data-year="' + y + '">' + y + '</button>';
+    });
+    h += '<button type="button" class="yr-pill' + (window.CAL_YEAR === 0 ? ' active' : '') + '" data-year="0">All years</button>';
+    h += '<select id="calArchiveSelect" class="yr-archive' + (inArchiveYear() ? ' active' : '') + '" aria-label="Archived years">';
+    h += '<option value="">Archive' + (past.length ? '' : ' (empty)') + '</option>';
+    past.forEach(function(y){ h += '<option value="' + y + '"' + (y === window.CAL_YEAR ? ' selected' : '') + '>' + y + '</option>'; });
+    h += '</select>';
+    yearBar.innerHTML = h;
+  }
+  function renderBanner(){
+    if(!inArchiveYear()){ banner.classList.add('hidden'); banner.innerHTML = ''; return; }
+    banner.classList.remove('hidden');
+    var y = window.CAL_YEAR;
+    if(archiveUnlocked){
+      banner.innerHTML = '<span>Editing is on for archived ' + y + '.</span><button type="button" data-act="lock">Lock again</button>';
+    } else {
+      banner.innerHTML = '<span>' + y + ' is archived and read-only.</span>' +
+        (EDIT_MODE ? '<button type="button" data-act="unlock">Allow editing</button>' : '') +
+        '<button type="button" data-act="current">Back to ' + window.ACTIVE_YEAR + '</button>';
+    }
+  }
+  function setYear(y){ window.CAL_YEAR = y; archiveUnlocked = false; window.renderTable('release_calendar'); }
+
+  yearBar.addEventListener('click', function(e){
+    var y = e.target.closest('[data-year]'); if(y) setYear(+y.dataset.year);
+  });
+  yearBar.addEventListener('change', function(e){
+    if(e.target.id === 'calArchiveSelect') setYear(e.target.value ? +e.target.value : window.ACTIVE_YEAR);
+  });
+  banner.addEventListener('click', function(e){
+    var b = e.target.closest('[data-act]'); if(!b) return;
+    if(b.dataset.act === 'current'){ setYear(window.ACTIVE_YEAR); return; }
+    archiveUnlocked = (b.dataset.act === 'unlock');
+    window.renderTable('release_calendar');
+  });
+
+  /* Render the table read-only while a locked archive year is open. */
+  var baseRender = window.renderCalendarTable;
+  window.renderCalendarTable = function(){
+    var saved = EDIT_MODE; if(isLocked()) EDIT_MODE = false;
+    try{ baseRender.apply(this, arguments); } finally { EDIT_MODE = saved; }
+    renderYearBar(); renderBanner();
+    if(addBtn) addBtn.style.display = inArchiveYear() ? 'none' : '';
+  };
+
+  var desc = document.querySelector('#panel-calendar .panel-head p');
+  if(desc) desc.textContent = 'All game releases for the selected year, grouped by month, with promo tools on their own line. Click a column header to sort; drag column edges to resize. Quarter, Game Name, and Stage stay pinned while you scroll right.';
+})();
+</script>
+<!-- DESIGN-V3:END -->
 </body>
 </html>
