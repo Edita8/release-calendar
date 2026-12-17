@@ -2475,9 +2475,9 @@ function drawChart(canvasId, type, labels, data, color, palette){
 <script>
 (function(){
   /* >>> Roll the calendar forward once a year: change this number (e.g. to 2028).
-     Years before it move into the Archive menu and open read-only. 2026 and 2027 show as two pills, in order. <<< */
-  window.ACTIVE_YEAR = 2026;
-  window.CAL_YEAR = window.ACTIVE_YEAR;
+     Years before it open read-only. CAL_YEAR below is the year shown on page load. <<< */
+  window.ACTIVE_YEAR = 2026;   /* first editable year (older years open read-only) */
+  window.CAL_YEAR = 2027;      /* the year that is open when the page loads */
 
   var ISO = /^\d{4}-\d{2}-\d{2}$/;
   var archiveUnlocked = false;
@@ -2561,32 +2561,32 @@ function drawChart(canvasId, type, labels, data, color, palette){
 
 <!-- DESIGN-V4:START -->
 <style>
-  /* ============ Eye-comfort palette + highlighted top bar ============ */
+  /* ============ Eye-comfort palette (calm blue + warm sand) + highlighted top bar ============ */
   :root{
-    --navy:#2F5D62; --navy-light:#4F8A8B; --navy-pale:#E2EEEA;
-    --text:#26332F; --muted:#6B7872; --border:#DBE2DC; --bg:#EFF2EC; --col-sep:#E3E8E2;
-    --header-dark:#17383C; --header-mid:#2F5D62;
+    --navy:#2B4C7E; --navy-light:#5B80B0; --navy-pale:#E5ECF5;
+    --text:#26303F; --muted:#6A7385; --border:#DDD9CE; --bg:#F3F0E9; --col-sep:#E6E2D8;
+    --header-dark:#14233F; --header-mid:#2B4C7E;
     --green-bg:#D9EDDF; --green-fg:#2A6B43;
     --yellow-bg:#F6EBC8; --yellow-fg:#7A5A12;
     --red-bg:#F3D9D2;   --red-fg:#8E3A2A;
-    --purple-bg:#E4E1F2; --purple-fg:#4B4490;
-    --gray-bg:#E6E8E4;  --gray-fg:#4A524E;
-    --blue-bg:#D8E6EE;  --blue-fg:#2B5F7E;
-    --card:#FBFCF9;
+    --purple-bg:#E3E4F3; --purple-fg:#454A94;
+    --gray-bg:#E7E5DE;  --gray-fg:#4D5058;
+    --blue-bg:#DAE5F3;  --blue-fg:#2B5A8C;
+    --card:#FCFAF6;
   }
   body{background:var(--bg);color:var(--text);font-size:14px;}
-  #pinGate{background:linear-gradient(135deg,#17383C,#2F5D62 60%,#4F8A8B);}
+  #pinGate{background:linear-gradient(135deg,#14233F,#2B4C7E 60%,#5B80B0);}
 
   /* top bar: strong, deep teal with a warm accent line */
   #app > header{
-    background:linear-gradient(115deg,#12302F 0%,#1D4A4D 55%,#2F6B6B 100%);
-    color:#fff;padding:20px 32px;border-bottom:3px solid #E3B04B;
-    box-shadow:0 4px 16px rgba(18,48,47,.25);position:relative;z-index:5;
+    background:linear-gradient(115deg,#101D36 0%,#1A3560 55%,#2B4C7E 100%);
+    color:#fff;padding:20px 32px;border-bottom:3px solid #F0A855;
+    box-shadow:0 4px 16px rgba(16,29,54,.28);position:relative;z-index:5;
   }
   #app > header h1{color:#fff;font-size:22px;font-weight:800;letter-spacing:-.01em;}
-  #app > header .sub{color:#B9D6D1;font-size:12.5px;}
+  #app > header .sub{color:#BCCBE3;font-size:12.5px;}
   .header-logo{border-left:1px solid rgba(255,255,255,.25);}
-  .header-logo .mark{color:#E3B04B;font-size:18px;}
+  .header-logo .mark{color:#F0A855;font-size:18px;}
   .header-logo .word{color:#fff;}
   .sync-online{background:rgba(120,210,150,.2);color:#B8F0CC;border:1px solid rgba(120,210,150,.4);}
   .sync-local{background:rgba(227,176,75,.2);color:#F6DC9C;border:1px solid rgba(227,176,75,.4);}
@@ -2596,63 +2596,265 @@ function drawChart(canvasId, type, labels, data, color, palette){
   .lockBtn:hover{background:rgba(255,255,255,.26);}
 
   /* navigation: dark bar, bright active tab */
-  #app > nav{background:#1B4044;border-bottom:none;padding:10px 32px;gap:6px;box-shadow:0 2px 8px rgba(18,48,47,.12);}
-  #app > nav button{color:#BFD9D4;font-size:13.5px;padding:9px 20px;border-radius:999px;}
+  #app > nav{background:#162A4A;border-bottom:none;padding:10px 32px;gap:6px;box-shadow:0 2px 8px rgba(16,29,54,.14);}
+  #app > nav button{color:#C3D0E6;font-size:13.5px;padding:9px 20px;border-radius:999px;}
   #app > nav button:hover{background:rgba(255,255,255,.1);color:#fff;}
-  #app > nav button.active{background:#F3F6F0;color:#17383C;font-weight:800;box-shadow:0 2px 8px rgba(0,0,0,.2);}
+  #app > nav button.active{background:#F6F1E7;color:#14233F;font-weight:800;box-shadow:0 2px 8px rgba(0,0,0,.2);}
 
   /* buttons, inputs */
   .btn{background:var(--navy);}
   .btn:hover{background:var(--navy-light);}
-  .btn.secondary{background:var(--card);color:var(--text);border:1px solid #C9D3CC;}
-  .btn.secondary:hover{background:#E9EEE7;}
-  .search,.calendar-filterbar select{background:var(--card);border:1px solid #C9D3CC;}
-  .search:focus{border-color:var(--navy-light);box-shadow:0 0 0 3px rgba(79,138,139,.2);}
+  .btn.secondary{background:var(--card);color:var(--text);border:1px solid #D3CEC0;}
+  .btn.secondary:hover{background:#ECE8DE;}
+  .search,.calendar-filterbar select{background:var(--card);border:1px solid #D3CEC0;}
+  .search:focus{border-color:var(--navy-light);box-shadow:0 0 0 3px rgba(91,128,176,.2);}
   .panel-head h2{color:var(--text);}
 
   /* year pills */
-  .yr-pill{background:var(--card);border:1px solid #C9D3CC;color:var(--text);font-size:15px;padding:8px 22px;}
-  .yr-pill:hover{background:#E9EEE7;}
-  .yr-pill.active{background:var(--navy);border-color:var(--navy);color:#fff;box-shadow:0 2px 8px rgba(47,93,98,.3);}
-  .yr-archive{background:var(--card);border-color:#B7C4BC;}
+  .yr-pill{background:var(--card);border:1px solid #D3CEC0;color:var(--text);font-size:15px;padding:8px 22px;}
+  .yr-pill:hover{background:#ECE8DE;}
+  .yr-pill.active{background:var(--navy);border-color:var(--navy);color:#fff;box-shadow:0 2px 8px rgba(43,76,126,.3);}
+  .yr-archive{background:var(--card);border-color:#C4BEAE;}
   .yr-archive.active{background:var(--navy-pale);border-color:var(--navy);color:var(--navy);}
 
   /* table: soft, low-glare surfaces */
-  #calendarTableWrap{background:var(--card);border:1px solid var(--border);box-shadow:0 4px 16px rgba(38,51,47,.07);}
+  #calendarTableWrap{background:var(--card);border:1px solid var(--border);box-shadow:0 4px 16px rgba(38,44,60,.08);}
   #table-release_calendar{font-size:13px;}
-  #table-release_calendar thead th{background:#E6ECE5;color:#4D5B55;border-bottom:1px solid #D2DBD3;border-right:1px solid #DAE2DA !important;}
-  #table-release_calendar thead th.sortable:hover{background:#DAE3D9;color:var(--text);}
-  .col-resize-handle:hover,.col-resize-handle:active{background:rgba(47,93,98,.3);}
-  #table-release_calendar tbody tr.cal-row td{background:var(--card);border-bottom:1px solid #E6EBE4;padding:11px 10px;}
-  #table-release_calendar tbody tr.cal-row.alt td{background:#F5F8F1;}
-  #table-release_calendar tbody tr.cal-row:hover td{background:#E4EFEA;}
+  #table-release_calendar thead th{background:#E9E5DA;color:#565B68;border-bottom:1px solid #D8D3C6;border-right:1px solid #DFDBD0 !important;}
+  #table-release_calendar thead th.sortable:hover{background:#DEDACE;color:var(--text);}
+  .col-resize-handle:hover,.col-resize-handle:active{background:rgba(43,76,126,.3);}
+  #table-release_calendar tbody tr.cal-row td{background:var(--card);border-bottom:1px solid #E8E4DA;padding:11px 10px;}
+  #table-release_calendar tbody tr.cal-row.alt td{background:#F7F4EC;}
+  #table-release_calendar tbody tr.cal-row:hover td{background:#E6EDF6;}
   td input,td select,td textarea{font-size:13px;}
   #table-release_calendar td[data-col="game_name"] input,
   #table-release_calendar td[data-col="game_name"] .ro-field{color:var(--text);}
   #table-release_calendar td[data-col="planned_global_launch"] input,
   #table-release_calendar td[data-col="planned_global_launch"] .ro-field{color:var(--navy);}
   #table-release_calendar td[data-col="product_type"] .ro-field,
-  #table-release_calendar td[data-col="product_type"] select{background:#EAEFE7;border:1px solid #D5DED5;}
+  #table-release_calendar td[data-col="product_type"] select{background:#EFEBE0;border:1px solid #DDD8CB;}
   #table-release_calendar td[data-col="demo_link"] a{color:var(--navy-light);}
 
   #table-release_calendar tbody tr.cal-month-row td,
   #table-release_calendar tbody tr.cal-month-row:hover td{
-    background:linear-gradient(90deg,#DCEAE4,#FBFCF9 75%);border-left:5px solid #E3B04B;border-bottom:1px solid #D2DBD3;
+    background:linear-gradient(90deg,#E1E9F4,#FCFAF6 75%);border-left:5px solid #F0A855;border-bottom:1px solid #D8D3C6;
   }
-  .cal-month-name{color:#1F4A4D;}
-  .cal-month-count{background:var(--card);border:1px solid #CBDAD3;color:#2F5D62;}
+  .cal-month-name{color:#1B3560;}
+  .cal-month-count{background:var(--card);border:1px solid #CAD6E8;color:#2B4C7E;}
   #table-release_calendar tbody tr.cal-promo-row td,
-  #table-release_calendar tbody tr.cal-promo-row:hover td{background:#F8F1DE;border-bottom:1px solid #E9DDB8;}
+  #table-release_calendar tbody tr.cal-promo-row:hover td{background:#FBF0D9;border-bottom:1px solid #EBDDB5;}
   #table-release_calendar tbody tr.cal-none-row td,
-  #table-release_calendar tbody tr.cal-none-row:hover td{background:var(--card);color:#98A39D;border-bottom:1px solid #E6EBE4;}
+  #table-release_calendar tbody tr.cal-none-row:hover td{background:var(--card);color:#A09C90;border-bottom:1px solid #E8E4DA;}
 
   /* other tabs */
-  thead th{background:#E6ECE5;color:#4D5B55;border-bottom:1px solid #D2DBD3;}
+  thead th{background:#E9E5DA;color:#565B68;border-bottom:1px solid #D8D3C6;}
   .prerelease-section thead th{color:#fff;}
   .table-wrap,.kpi,.chart-card,.milestone-card,.gtm-card,.settings-box,.prerelease-group,.gtm-summary{background:var(--card);}
-  .gtm-card.promo-tool{background:#F1EFF8;}
-  .archive-banner{background:#F8F1DE;border-color:#E6D49C;color:#6F5310;}
+  .gtm-card.promo-tool{background:#F0EFF7;}
+  .archive-banner{background:#FBF0D9;border-color:#E8D6A0;color:#6F5310;}
 </style>
 <!-- DESIGN-V4:END -->
+
+<!-- PRERELEASE-YEARS:START -->
+<style>
+  .pr-yearbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:14px;}
+  #prerelease27{display:none;}
+  .pr27-count{font-size:12.5px;color:var(--muted);margin:0 0 10px;}
+  .pr27-wrap{overflow-x:auto;background:#fff;border:1px solid var(--border);border-radius:12px;box-shadow:0 4px 16px rgba(38,44,60,.08);}
+  table.pr27{border-collapse:collapse;width:100%;table-layout:fixed;font-size:13px;}
+  table.pr27 thead th{background:#1A3560;color:#fff;padding:12px 10px;text-align:left;font-size:12.5px;font-weight:700;border-right:1px solid rgba(255,255,255,.15);position:sticky;top:0;z-index:2;}
+  table.pr27 td{padding:6px 8px;border-bottom:1px solid #E3DFD3;border-right:1px solid #EAE6DB;vertical-align:middle;background:#fff;overflow:hidden;text-overflow:ellipsis;}
+  table.pr27 tr.grp-start td{border-top:3px solid #1A3560;}
+  table.pr27 td.month-cell{background:#F6F1E7;border-right:3px solid #1A3560;text-align:center;padding:6px 0;}
+  table.pr27 td.month-cell span{display:inline-block;writing-mode:vertical-rl;transform:rotate(180deg);font-size:19px;font-weight:700;color:#1A3560;letter-spacing:.04em;white-space:nowrap;}
+  table.pr27 tr.t-exclusive td:not(.month-cell){background:#FCE9CF;}
+  table.pr27 tr.t-prerelease td:not(.month-cell){background:#DFECDD;}
+  table.pr27 tr.t-best td:not(.month-cell){background:#DCE8F6;}
+  table.pr27 tr.t-best:hover td:not(.month-cell){background:#CBDCF0;}
+  table.pr27 tr.t-exclusive:hover td:not(.month-cell){background:#F9DFB8;}
+  table.pr27 tr.t-prerelease:hover td:not(.month-cell){background:#CFE3CC;}
+  table.pr27 td[data-col="game"] input,table.pr27 td[data-col="game"] .ro-field{font-weight:600;}
+  table.pr27 td[data-col="change_ticket"] input,table.pr27 td[data-col="change_ticket"] .ro-field{color:#1B5FBF;text-decoration:underline;}
+  table.pr27 td input,table.pr27 td select,table.pr27 td textarea{font-size:13px;}
+  table.pr27 td.rowdel{text-align:center;}
+  .pr27-empty{padding:34px 16px;text-align:center;color:var(--muted);font-size:13.5px;}
+  .pr27-legend{display:flex;gap:14px;margin:0 0 10px;font-size:12px;color:var(--muted);align-items:center;}
+  .pr27-legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-2px;}
+</style>
+<script>
+(function(){
+  /* >>> Year shown when the Pre-Release Tracker opens (2026 = your existing data). 2026 keeps the original
+     grouped-by-game layout; 2027 and later use the month board. <<< */
+  window.PRE_YEAR = 2026;
+  var LEGACY_YEAR = 2026;
+  function $(id){ return document.getElementById(id); }
+  function el(t,c){ var d=document.createElement(t); if(c) d.className=c; return d; }
+  function rowYear(r){ return String(r.year || LEGACY_YEAR); }
+  var MN = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+  var ISO = /^\d{4}-\d{2}-\d{2}$/;
+
+  var panel = $('panel-prerelease');
+  var accordion = $('prereleaseAccordion');
+  var emptyNote = $('prereleaseEmpty');
+  var toolbar = panel.querySelector('.panel-head .toolbar');
+  var legacyBtns = Array.prototype.slice.call(toolbar.querySelectorAll('button')).filter(function(b){
+    return /expandAll|collapseAll|promptAddPrereleaseGame|addRow\('pre_release'\)/.test(b.getAttribute('onclick')||'');
+  });
+  var yearBar = el('div','pr-yearbar');
+  var host = el('div'); host.id = 'prerelease27';
+  panel.insertBefore(yearBar, accordion);
+  panel.insertBefore(host, emptyNote.nextSibling);
+  var addBtn27 = el('button','btn editor-only'); addBtn27.type='button'; addBtn27.textContent = '+ Add row';
+  addBtn27.addEventListener('click', addRow27);
+  toolbar.appendChild(addBtn27);
+
+  function years(){
+    var ys = {}; ys[LEGACY_YEAR]=1; ys[LEGACY_YEAR+1]=1;
+    (state.pre_release||[]).forEach(function(r){ ys[+rowYear(r)] = 1; });
+    return Object.keys(ys).map(Number).sort(function(a,b){ return a-b; });
+  }
+  function renderYearBar(){
+    var h='';
+    years().forEach(function(y){
+      var n = (state.pre_release||[]).filter(function(r){ return rowYear(r) === String(y); }).length;
+      h += '<button type="button" class="yr-pill'+(y===window.PRE_YEAR?' active':'')+'" data-y="'+y+'">'+y+' <span style="font-size:12px;font-weight:600;opacity:.75">· '+n+'</span></button>';
+    });
+    yearBar.innerHTML = h;
+  }
+  yearBar.addEventListener('click', function(e){
+    var b = e.target.closest('[data-y]'); if(!b) return;
+    window.PRE_YEAR = +b.dataset.y; window.renderPrerelease();
+  });
+
+  var origRender = window.renderPrerelease;
+  var COLS = [
+    {key:'game', label:'Game', type:'combo', dynamicOptions:getReleaseCalendarGameNames, w:190},
+    {key:'partner', label:'Partner', type:'text', w:150},
+    {key:'market', label:'Market', type:'text', w:120},
+    {key:'commitment_type', label:'Commitment type', type:'select', options:['Exclusive','Pre-release','Best position'], w:135},
+    {key:'start_date', label:'Start date', type:'date', w:125},
+    {key:'end_date', label:'End date', type:'date', w:125},
+    {key:'date_window', label:'Date / window', type:'text', w:130},
+    {key:'notes', label:'Commitment details', type:'textarea', w:270},
+    {key:'pm', label:'Commercial manager', type:'select', options:PM_LIST, w:145},
+    {key:'change_ticket', label:'Change', type:'text', w:120}
+  ];
+
+  window.renderPrerelease = function(){
+    if(!state || !state.pre_release) return; /* data not loaded yet */
+    renderYearBar();
+    legacyBtns.forEach(function(b){ b.style.display = 'none'; });
+    addBtn27.style.display = '';
+    accordion.style.display = 'none'; emptyNote.classList.add('hidden'); host.style.display = 'block';
+    render27();
+  };
+
+  /* Old rows have no start/end date or commitment type; derive them for display
+     from the old "Date / window" text and the old section, without changing the data. */
+  function isoFromParts(d,m,y){ return y+'-'+('0'+m).slice(-2)+'-'+('0'+d).slice(-2); }
+  function parseWindow(t){
+    t = String(t||''); var out = [], m, re = /(\d{4})-(\d{2})-(\d{2})|(\d{1,2})[./](\d{1,2})[./](\d{4})/g;
+    while((m = re.exec(t))){ out.push(m[1] ? m[0] : isoFromParts(m[4],m[5],m[6])); }
+    return out;
+  }
+  function startOf(r){ var d=(r.start_date||'').trim(); return ISO.test(d) ? d : (parseWindow(r.date_window)[0] || ''); }
+  function endOf(r){ var d=(r.end_date||'').trim(); return ISO.test(d) ? d : (parseWindow(r.date_window)[1] || ''); }
+  function typeOf(r){ return r.commitment_type || (r.section==='Best Positions' ? 'Best position' : (r.section ? 'Pre-release' : '')); }
+  function fmt(d){ return ISO.test(d) ? d.slice(8,10)+'.'+d.slice(5,7)+'.'+d.slice(0,4) : ''; }
+  function monthKey(r){ var d = startOf(r); return d ? d.slice(0,7) : 'none'; }
+
+  function render27(){
+    host.innerHTML = '';
+    var q = (prereleaseFilter.text||'').toLowerCase();
+    var rows = (state.pre_release||[]).filter(function(r){
+      if(rowYear(r) !== String(window.PRE_YEAR)) return false;
+      if(!q) return true;
+      return COLS.map(function(c){ return String(r[c.key]||''); }).join(' ').toLowerCase().indexOf(q) !== -1;
+    });
+    var cnt = el('div','pr27-count'); cnt.textContent = rows.length + ' row' + (rows.length===1?'':'s') + ' in ' + window.PRE_YEAR + ' · grouped by start month (rows without a date are at the bottom)';
+    host.appendChild(cnt);
+    var lg = el('div','pr27-legend');
+    lg.innerHTML = '<span><i style="background:#FCE9CF;border:1px solid #E8C894"></i>Exclusive</span><span><i style="background:#DFECDD;border:1px solid #B6D2B2"></i>Pre-release</span><span><i style="background:#DCE8F6;border:1px solid #AFC6E4"></i>Best position</span>';
+    host.appendChild(lg);
+    var wrap = el('div','pr27-wrap'); host.appendChild(wrap);
+    if(!rows.length){
+      var e = el('div','pr27-empty');
+      e.textContent = EDIT_MODE ? 'No ' + window.PRE_YEAR + ' rows yet. Click "+ Add row" to start.' : 'No ' + window.PRE_YEAR + ' rows yet.';
+      wrap.appendChild(e); return;
+    }
+    var groups = {};
+    rows.forEach(function(r){ (groups[monthKey(r)] = groups[monthKey(r)] || []).push(r); });
+    var keys = Object.keys(groups).sort(function(a,b){ return a==='none'?1:b==='none'?-1:(a<b?-1:a>b?1:0); });
+
+    var table = el('table','pr27');
+    var cg = '<colgroup><col style="width:52px">' + COLS.map(function(c){ return '<col style="width:'+c.w+'px">'; }).join('') + (EDIT_MODE?'<col style="width:44px">':'') + '</colgroup>';
+    table.innerHTML = cg;
+    var thead = el('thead'), hr = el('tr');
+    hr.innerHTML = '<th></th>' + COLS.map(function(c){ return '<th>'+c.label+'</th>'; }).join('') + (EDIT_MODE?'<th></th>':'');
+    thead.appendChild(hr); table.appendChild(thead);
+    var tb = el('tbody');
+    keys.forEach(function(k){
+      var items = groups[k].slice().sort(function(a,b){
+        var da=startOf(a)||'9999', db=startOf(b)||'9999';
+        return da===db ? String(a.game||'').localeCompare(String(b.game||'')) : (da<db?-1:1);
+      });
+      var label = k==='none' ? 'No date' : MN[+k.slice(5)-1] + (k.slice(0,4)!==String(window.PRE_YEAR) ? ' ' + k.slice(0,4) : '');
+      items.forEach(function(r, i){
+        var tr = el('tr'); tr.dataset.id = r.id;
+        var t = typeOf(r).toLowerCase();
+        tr.className = (i===0?'grp-start ':'') + (t==='exclusive'?'t-exclusive':(t==='best position'?'t-best':(t?'t-prerelease':'')));
+        if(i===0){
+          var mc = el('td','month-cell'); mc.rowSpan = items.length;
+          mc.innerHTML = '<span>'+escapeHtml(label)+'</span>'; tr.appendChild(mc);
+        }
+        COLS.forEach(function(c){
+          var td = el('td'); td.dataset.col = c.key;
+          var f = makeField('pre_release', r, c, 'pre27');
+          if(c.key==='commitment_type' && !r.commitment_type && typeOf(r)){
+            if(f.tagName==='SELECT') f.value = typeOf(r); else f.textContent = typeOf(r);
+          }
+          if((c.key==='start_date' && !r.start_date && startOf(r)) || (c.key==='end_date' && !r.end_date && endOf(r))){
+            var dv = c.key==='start_date' ? startOf(r) : endOf(r);
+            if(f.tagName==='INPUT'){ f.value = dv; f.classList.remove('date-empty'); } else { f.textContent = fmt(dv); f.classList.remove('date-empty'); }
+          }
+          if(c.key==='commitment_type' || c.key==='start_date'){
+            f.addEventListener('change', function(){ render27(); });
+          }
+          td.appendChild(f); tr.appendChild(td);
+        });
+        if(EDIT_MODE){
+          var d = el('td','rowdel'); var b = el('button','btn danger'); b.type='button'; b.textContent='✕'; b.title='Delete row';
+          b.onclick = function(){ deleteRow('pre_release', r.id); };
+          d.appendChild(b); tr.appendChild(d);
+        }
+        tb.appendChild(tr);
+      });
+    });
+    table.appendChild(tb); wrap.appendChild(table);
+  }
+
+  async function addRow27(){
+    var blank = {id: crypto.randomUUID()};
+    TABLES.pre_release.columns.forEach(function(c){ blank[c.key] = null; });
+    blank.section = 'Pre-Release Positions';
+    if(window.PRE_YEAR !== LEGACY_YEAR) blank.year = String(window.PRE_YEAR);
+    blank.commitment_type = 'Pre-release';
+    blank.start_date = null; blank.end_date = null; blank.change_ticket = null;
+    state.pre_release.push(blank);
+    persistLocal('pre_release');
+    window.renderPrerelease();
+    if(ONLINE_MODE){
+      var res = await supa.from('pre_release').insert(blank).select();
+      if(res.error){
+        reportError('Could not save the new Pre-Release row to the shared database: ' + res.error.message + '. Add the new columns in Supabase (see the SQL provided), then try again.');
+      }
+    }
+  }
+
+  /* initial paint if the tab data is already loaded */
+  try{ window.renderPrerelease(); }catch(e){ console.warn(e); }
+})();
+</script>
+<!-- PRERELEASE-YEARS:END -->
 </body>
 </html>
