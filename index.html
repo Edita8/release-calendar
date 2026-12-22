@@ -466,7 +466,6 @@
     <button data-tab="gtm">Go-to-Market</button>
     <button data-tab="dashboard">Dashboard</button>
     <button data-tab="prerelease">Pre-Release Tracker</button>
-    <button data-tab="partners">Top Partners</button>
     <button data-tab="settings" class="editor-only">Settings</button>
   </nav>
 
@@ -504,6 +503,7 @@
         </div>
       </div>
 
+      <div class="year-bar" id="gtmYearBar"></div>
       <div class="gtm-summary" id="gtmSummary"></div>
 
       <div class="panel-head" style="margin-bottom:10px;">
@@ -552,18 +552,6 @@
       </div>
       <div id="prereleaseAccordion"></div>
       <div id="prereleaseEmpty" class="empty-note hidden">No entries match your search.</div>
-    </section>
-
-    <!-- TOP PARTNERS -->
-    <section class="panel" id="panel-partners">
-      <div class="panel-head">
-        <div><h2>Top Partners</h2><p>Ranked by player volume</p></div>
-        <div class="toolbar">
-          <input class="search" placeholder="Search…" oninput="renderTable('top_partners', this.value)">
-          <button class="btn editor-only" onclick="addRow('top_partners')">+ Add Partner</button>
-        </div>
-      </div>
-      <div class="table-wrap"><table><thead><tr id="head-top_partners"></tr></thead><tbody id="body-top_partners"></tbody></table></div>
     </section>
 
     <!-- SETTINGS -->
@@ -728,7 +716,7 @@ async function saveNewPins(){
   document.getElementById('newEditPin').value = '';
 }
 
-const SEED = {"release_calendar": [], "pre_release": [], "top_partners": []};
+const SEED = {"release_calendar": [], "pre_release": []};
 
 const LISTS = {
   quarter: ['Q1','Q2','Q3','Q4'],
@@ -809,17 +797,6 @@ const TABLES = {
       {key:'market', label:'Market', type:'text', w:120},
       {key:'notes', label:'Notes', type:'textarea', w:220}
     ]
-  },
-  top_partners: {
-    label:'Top Partners',
-    columns:[
-      {key:'rank', label:'Rank', type:'number', w:60},
-      {key:'partner', label:'Partner / Project', type:'text', w:200},
-      {key:'players_period1', label:'Players (Period 1)', type:'number', w:130},
-      {key:'players_period2', label:'Players (Period 2)', type:'number', w:130},
-      {key:'deal_owner', label:'Deal Owner', type:'text', w:130},
-      {key:'account_manager', label:'Account Manager', type:'text', w:150}
-    ]
   }
 };
 
@@ -839,7 +816,7 @@ let supa = null;
 let ONLINE_MODE = false;
 const editingCells = new Set();
 const openGtmCards = new Set();
-let gtmFilter = { quarter:'All', pendingOnly:false, search:'' };
+let gtmFilter = { quarter:'All', pendingOnly:false, search:'', year:null };
 let calendarFilters = { quarter:'All', stage:'All', product_type:'All', text:'' };
 let prereleaseFilter = { text:'' };
 const openPrereleaseGames = new Set();
@@ -1856,13 +1833,54 @@ function buildGtmQuarterChips(){
       renderGTM();
     });
   });
+  const yearBar = document.getElementById('gtmYearBar');
+  if(yearBar && !yearBar.dataset.bound){
+    yearBar.dataset.bound = '1';
+    yearBar.addEventListener('click', e=>{
+      const b = e.target.closest('[data-year]'); if(!b) return;
+      gtmFilter.year = b.dataset.year === 'All' ? 'All' : +b.dataset.year;
+      renderGTM();
+    });
+  }
+}
+
+/* Go-to-Market year: a game belongs to the year of its Global Launch date,
+   else its Planned Production date. Games with no dates show in every year. */
+function gtmYearOf(r){
+  const l = (r.planned_global_launch||'').toString().trim();
+  const p = (r.planned_production_date||'').toString().trim();
+  if(/^\d{4}-\d{2}-\d{2}$/.test(l)) return +l.slice(0,4);
+  if(/^\d{4}-\d{2}-\d{2}$/.test(p)) return +p.slice(0,4);
+  return null;
+}
+function gtmYears(rows){
+  const base = window.ACTIVE_YEAR || new Date().getFullYear();
+  const ys = new Set([base, base+1, 2027]);
+  rows.forEach(r=>{ const y = gtmYearOf(r); if(y) ys.add(y); });
+  return [...ys].sort((a,b)=>a-b);
+}
+function renderGtmYearBar(rows){
+  const bar = document.getElementById('gtmYearBar');
+  if(!bar) return;
+  const opts = [...gtmYears(rows), 'All'];
+  bar.innerHTML = '<span class="ff-label">Year</span>' + opts.map(y=>{
+    const n = y==='All' ? rows.length : rows.filter(r=>{ const ry = gtmYearOf(r); return ry===null || ry===y; }).length;
+    return `<button type="button" class="yr-pill${String(y)===String(gtmFilter.year)?' active':''}" data-year="${y}">${y==='All'?'All years':y} <span style="font-size:12px;font-weight:600;opacity:.75">· ${n}</span></button>`;
+  }).join('');
 }
 
 function renderGTM(){
   const grid = document.getElementById('gtmGrid');
   const emptyNote = document.getElementById('gtmEmpty');
   grid.innerHTML = '';
-  const rows = (state.release_calendar||[]).filter(r=>r.game_name);
+  const allRows = (state.release_calendar||[]).filter(r=>r.game_name);
+  if(gtmFilter.year === null) gtmFilter.year = window.CAL_YEAR || 2027;
+
+  renderGtmYearBar(allRows);
+  const rows = gtmFilter.year === 'All' ? allRows : allRows.filter(r=>{
+    const y = gtmYearOf(r);
+    return y === null || y === gtmFilter.year;
+  });
 
   renderGtmSummary(rows);
 
@@ -2704,9 +2722,24 @@ function drawChart(canvasId, type, labels, data, color, palette){
   var host = el('div'); host.id = 'prerelease27';
   panel.insertBefore(yearBar, accordion);
   panel.insertBefore(host, emptyNote.nextSibling);
-  var addBtn27 = el('button','btn editor-only'); addBtn27.type='button'; addBtn27.textContent = '+ Add row';
+  /* Expand / collapse all month groups, then "+ Add row". None of these are
+     editor-only: the Pre-Release Tracker can be edited in Viewer Mode too. */
+  var expandBtn27 = el('button','btn secondary'); expandBtn27.type='button'; expandBtn27.textContent = 'Expand all';
+  expandBtn27.addEventListener('click', function(){ collapsedMonths.clear(); saveCollapsed(); render27(); });
+  var collapseBtn27 = el('button','btn secondary'); collapseBtn27.type='button'; collapseBtn27.textContent = 'Collapse all';
+  collapseBtn27.addEventListener('click', function(){ lastKeys.forEach(function(k){ collapsedMonths.add(mKey(k)); }); saveCollapsed(); render27(); });
+  toolbar.appendChild(expandBtn27);
+  toolbar.appendChild(collapseBtn27);
+  var addBtn27 = el('button','btn'); addBtn27.type='button'; addBtn27.textContent = '+ Add row';
   addBtn27.addEventListener('click', addRow27);
   toolbar.appendChild(addBtn27);
+
+  /* Which month groups are collapsed (remembered in this browser). */
+  var collapsedMonths = new Set();
+  try{ collapsedMonths = new Set(JSON.parse(localStorage.getItem('gxs_pr_collapsed') || '[]')); }catch(e){}
+  function saveCollapsed(){ try{ localStorage.setItem('gxs_pr_collapsed', JSON.stringify(Array.from(collapsedMonths))); }catch(e){} }
+  function mKey(k){ return window.PRE_YEAR + '|' + k; }
+  var lastKeys = [];
 
   function years(){
     var ys = {}; ys[LEGACY_YEAR]=1; ys[LEGACY_YEAR+1]=1;
@@ -2763,7 +2796,13 @@ function drawChart(canvasId, type, labels, data, color, palette){
   function fmt(d){ return ISO.test(d) ? d.slice(8,10)+'.'+d.slice(5,7)+'.'+d.slice(0,4) : ''; }
   function monthKey(r){ var d = startOf(r); return d ? d.slice(0,7) : 'none'; }
 
+  /* Viewers can edit this tab too: render with editing switched on. */
   function render27(){
+    var saved = EDIT_MODE; EDIT_MODE = true;
+    try{ render27Inner(); } finally { EDIT_MODE = saved; }
+  }
+
+  function render27Inner(){
     host.innerHTML = '';
     var q = (prereleaseFilter.text||'').toLowerCase();
     var rows = (state.pre_release||[]).filter(function(r){
@@ -2785,6 +2824,7 @@ function drawChart(canvasId, type, labels, data, color, palette){
     var groups = {};
     rows.forEach(function(r){ (groups[monthKey(r)] = groups[monthKey(r)] || []).push(r); });
     var keys = Object.keys(groups).sort(function(a,b){ return a==='none'?1:b==='none'?-1:(a<b?-1:a>b?1:0); });
+    lastKeys = keys;
 
     var table = el('table','pr27');
     var cg = '<colgroup><col style="width:52px">' + COLS.map(function(c){ return '<col style="width:'+c.w+'px">'; }).join('') + (EDIT_MODE?'<col style="width:44px">':'') + '</colgroup>';
@@ -2799,10 +2839,31 @@ function drawChart(canvasId, type, labels, data, color, palette){
         return da===db ? String(a.game||'').localeCompare(String(b.game||'')) : (da<db?-1:1);
       });
       var label = k==='none' ? 'No date' : MN[+k.slice(5)-1] + (k.slice(0,4)!==String(window.PRE_YEAR) ? ' ' + k.slice(0,4) : '');
+
+      /* Clickable month header: click to expand / collapse this month. */
+      var collapsed = !q && collapsedMonths.has(mKey(k));
+      var tc = {};
+      items.forEach(function(r){ var t = typeOf(r) || 'No type'; tc[t] = (tc[t]||0) + 1; });
+      var typeSummary = Object.keys(tc).map(function(t){ return tc[t] + ' ' + t; }).join(' · ');
+      var ht = el('tr','pr27-month-head' + (collapsed ? ' collapsed' : ''));
+      var htd = el('td'); htd.colSpan = COLS.length + 1 + (EDIT_MODE ? 1 : 0);
+      htd.innerHTML = '<span class="chev">' + (collapsed ? '▸' : '▾') + '</span>' +
+        '<span class="mh-name">' + escapeHtml(label) + '</span>' +
+        '<span class="mh-count">' + items.length + ' row' + (items.length===1?'':'s') + '</span>' +
+        '<span class="mh-types">' + escapeHtml(typeSummary) + '</span>';
+      ht.appendChild(htd);
+      ht.addEventListener('click', function(){
+        var mk = mKey(k);
+        if(collapsedMonths.has(mk)) collapsedMonths.delete(mk); else collapsedMonths.add(mk);
+        saveCollapsed(); render27();
+      });
+      tb.appendChild(ht);
+      if(collapsed) return;
+
       items.forEach(function(r, i){
         var tr = el('tr'); tr.dataset.id = r.id;
         var t = typeOf(r).toLowerCase();
-        tr.className = (i===0?'grp-start ':'') + (t==='exclusive'?'t-exclusive':(t==='best position'?'t-best':(t?'t-prerelease':'')));
+        tr.className = (t==='exclusive'?'t-exclusive':(t==='best position'?'t-best':(t?'t-prerelease':'')));
         if(i===0){
           var mc = el('td','month-cell'); mc.rowSpan = items.length;
           mc.innerHTML = '<span>'+escapeHtml(label)+'</span>'; tr.appendChild(mc);
@@ -2856,5 +2917,80 @@ function drawChart(canvasId, type, labels, data, color, palette){
 })();
 </script>
 <!-- PRERELEASE-YEARS:END -->
+
+<!-- DESIGN-V5:START -->
+<style>
+  /* ============ Slightly darker palette + mid-dark-grey table header row ============ */
+  :root{
+    --navy:#22406E; --navy-light:#4A6FA0; --navy-pale:#D9E2EE;
+    --text:#1F2835; --muted:#5C6577; --border:#CFCABD; --bg:#E7E3D9; --col-sep:#D9D4C8;
+    --green-bg:#C9E3D1; --green-fg:#225A38;
+    --yellow-bg:#EFDFAF; --yellow-fg:#6A4D0C;
+    --red-bg:#EBC8BE;   --red-fg:#7C3022;
+    --purple-bg:#D6D8EC; --purple-fg:#3B4086;
+    --gray-bg:#DAD7CE;  --gray-fg:#40434B;
+    --blue-bg:#C9D8EC;  --blue-fg:#234E7D;
+    --card:#F4F1EA;
+    --head-grey:#5A606B; --head-grey-hover:#4A4F59;
+  }
+  body{background:var(--bg);}
+  .btn.secondary,.search,.calendar-filterbar select,.yr-pill{border-color:#C4BEAF;}
+  .btn.secondary:hover,.yr-pill:hover{background:#E0DBCF;}
+  .yr-pill.active,.yr-pill.active:hover{background:var(--navy);border-color:var(--navy);color:#fff;}
+
+  /* header row of every table: mid-dark grey with white text */
+  #table-release_calendar thead th,
+  thead th,
+  table.pr27 thead th{
+    background:var(--head-grey);color:#fff;border-bottom:none;
+    border-right:1px solid rgba(255,255,255,.18) !important;
+  }
+  #table-release_calendar thead th.sortable:hover{background:var(--head-grey-hover);color:#fff;}
+  .col-resize-handle:hover,.col-resize-handle:active{background:rgba(255,255,255,.35);}
+
+  /* calendar rows a touch deeper */
+  #calendarTableWrap{border-color:var(--border);}
+  #table-release_calendar tbody tr.cal-row td{background:var(--card);border-bottom:1px solid #DDD8CC;}
+  #table-release_calendar tbody tr.cal-row.alt td{background:#EAE6DC;}
+  #table-release_calendar tbody tr.cal-row:hover td{background:#D9E2EE;}
+  #table-release_calendar td[data-col="product_type"] .ro-field,
+  #table-release_calendar td[data-col="product_type"] select{background:#E3DED2;border-color:#CFC9BB;}
+  #table-release_calendar tbody tr.cal-month-row td,
+  #table-release_calendar tbody tr.cal-month-row:hover td{
+    background:linear-gradient(90deg,#CFDBEA,#F4F1EA 75%);border-bottom:1px solid #CBC5B7;
+  }
+  #table-release_calendar tbody tr.cal-promo-row td,
+  #table-release_calendar tbody tr.cal-promo-row:hover td{background:#F2E2BF;border-bottom:1px solid #DFCC9A;}
+  #table-release_calendar tbody tr.cal-none-row td,
+  #table-release_calendar tbody tr.cal-none-row:hover td{background:var(--card);color:#8C887C;}
+
+  /* other tabs */
+  .gtm-card.promo-tool{background:#E6E4F0;}
+  .archive-banner{background:#F2E2BF;}
+
+  /* Pre-Release Tracker month board */
+  .pr27-wrap{background:var(--card);border-color:var(--border);}
+  table.pr27 td{background:var(--card);border-bottom:1px solid #D6D1C4;border-right:1px solid #DFDACE;}
+  table.pr27 td.month-cell{background:#E6E0D2;border-right:3px solid #1A3560;}
+  table.pr27 tr.t-exclusive td:not(.month-cell){background:#F6DDB9;}
+  table.pr27 tr.t-prerelease td:not(.month-cell){background:#CFE2CB;}
+  table.pr27 tr.t-best td:not(.month-cell){background:#C9DAEF;}
+  table.pr27 tr.t-exclusive:hover td:not(.month-cell){background:#F0CF9F;}
+  table.pr27 tr.t-prerelease:hover td:not(.month-cell){background:#BED7B9;}
+  table.pr27 tr.t-best:hover td:not(.month-cell){background:#B7CDE8;}
+
+  /* collapsible month header rows */
+  table.pr27 tr.pr27-month-head td{
+    background:#D3DCE8;border-top:3px solid #1A3560;border-bottom:1px solid #B9C5D6;
+    padding:10px 14px;cursor:pointer;user-select:none;white-space:nowrap;color:#1A3560;
+  }
+  table.pr27 tr.pr27-month-head:hover td{background:#C4D0E0;}
+  table.pr27 tr.pr27-month-head.collapsed td{background:#E2E7EE;}
+  .pr27-month-head .chev{display:inline-block;width:18px;font-size:12px;}
+  .pr27-month-head .mh-name{font-size:15px;font-weight:800;margin-right:12px;}
+  .pr27-month-head .mh-count{font-size:11.5px;font-weight:700;background:#fff;border:1px solid #B9C5D6;border-radius:999px;padding:2px 10px;margin-right:10px;}
+  .pr27-month-head .mh-types{font-size:12px;font-weight:600;color:var(--muted);}
+</style>
+<!-- DESIGN-V5:END -->
 </body>
 </html>
