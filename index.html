@@ -541,7 +541,7 @@
     <!-- PRE-RELEASE -->
     <section class="panel" id="panel-prerelease">
       <div class="panel-head">
-        <div><h2>Pre-Release Tracker</h2><p>Soft-launch and pre-release partner rollouts, grouped by game — click a game to expand it. Click ADD, then type the game name straight into the row (suggestions come from Release Calendar, but any name works).</p></div>
+        <div><h2>Pre-Release Tracker</h2><p>Pre-release, exclusive and best-position commitments, grouped by month. Click "+ Add month" to name a new month, then "+ Add game" inside it to add games. Click a month to open or close it.</p></div>
         <div class="toolbar">
           <input class="search" id="prereleaseSearchInput" placeholder="Search…" oninput="prereleaseFilter.text=this.value; renderPrerelease();">
           <button class="btn secondary" onclick="expandAllPrereleaseGroups()">Expand All</button>
@@ -2703,7 +2703,7 @@ function drawChart(canvasId, type, labels, data, color, palette){
 (function(){
   /* >>> Year shown when the Pre-Release Tracker opens (2026 = your existing data). 2026 keeps the original
      grouped-by-game layout; 2027 and later use the month board. <<< */
-  window.PRE_YEAR = 2026;
+  window.PRE_YEAR = 2027;
   var LEGACY_YEAR = 2026;
   function $(id){ return document.getElementById(id); }
   function el(t,c){ var d=document.createElement(t); if(c) d.className=c; return d; }
@@ -2730,8 +2730,8 @@ function drawChart(canvasId, type, labels, data, color, palette){
   collapseBtn27.addEventListener('click', function(){ lastKeys.forEach(function(k){ collapsedMonths.add(mKey(k)); }); saveCollapsed(); render27(); });
   toolbar.appendChild(expandBtn27);
   toolbar.appendChild(collapseBtn27);
-  var addBtn27 = el('button','btn'); addBtn27.type='button'; addBtn27.textContent = '+ Add row';
-  addBtn27.addEventListener('click', addRow27);
+  var addBtn27 = el('button','btn'); addBtn27.type='button'; addBtn27.textContent = '+ Add month';
+  addBtn27.addEventListener('click', addMonth27);
   toolbar.appendChild(addBtn27);
 
   /* Which month groups are collapsed (remembered in this browser). */
@@ -2794,7 +2794,32 @@ function drawChart(canvasId, type, labels, data, color, palette){
   function endOf(r){ var d=(r.end_date||'').trim(); return ISO.test(d) ? d : (parseWindow(r.date_window)[1] || ''); }
   function typeOf(r){ return r.commitment_type || (r.section==='Best Positions' ? 'Best position' : (r.section ? 'Pre-release' : '')); }
   function fmt(d){ return ISO.test(d) ? d.slice(8,10)+'.'+d.slice(5,7)+'.'+d.slice(0,4) : ''; }
-  function monthKey(r){ var d = startOf(r); return d ? d.slice(0,7) : 'none'; }
+  /* A row's month group: the month name typed when the month was added
+     (month_group), else the month of its start date, else "No date". */
+  var NO_DATE = 'No date';
+  function groupLabel(r){
+    var g = (r.month_group || '').trim();
+    if(g) return g;
+    var d = startOf(r);
+    if(d) return MN[+d.slice(5,7)-1] + (d.slice(0,4)!==String(window.PRE_YEAR) ? ' ' + d.slice(0,4) : '');
+    return NO_DATE;
+  }
+  function groupKey(r){ return groupLabel(r).toLowerCase(); }
+  /* Month names sort in calendar order; other names after them; "No date" last. */
+  function groupRank(label){
+    var l = label.toLowerCase();
+    if(l === NO_DATE.toLowerCase()) return 1e9;
+    var m = l.match(/^([a-z]+)\.?\s*(\d{4})?/);
+    if(m){
+      for(var i=0;i<12;i++){
+        var n = MN[i].toLowerCase();
+        if(m[1] === n || (m[1].length >= 3 && n.indexOf(m[1]) === 0)){
+          return (m[2] ? +m[2] : window.PRE_YEAR) * 12 + i;
+        }
+      }
+    }
+    return 1e9 - 1;
+  }
 
   /* Viewers can edit this tab too: render with editing switched on. */
   function render27(){
@@ -2810,7 +2835,7 @@ function drawChart(canvasId, type, labels, data, color, palette){
       if(!q) return true;
       return COLS.map(function(c){ return String(r[c.key]||''); }).join(' ').toLowerCase().indexOf(q) !== -1;
     });
-    var cnt = el('div','pr27-count'); cnt.textContent = rows.length + ' row' + (rows.length===1?'':'s') + ' in ' + window.PRE_YEAR + ' · grouped by start month (rows without a date are at the bottom)';
+    var cnt = el('div','pr27-count'); cnt.textContent = rows.length + ' row' + (rows.length===1?'':'s') + ' in ' + window.PRE_YEAR + ' · grouped by month · click a month to open or close it';
     host.appendChild(cnt);
     var lg = el('div','pr27-legend');
     lg.innerHTML = '<span><i style="background:#FCE9CF;border:1px solid #E8C894"></i>Exclusive</span><span><i style="background:#DFECDD;border:1px solid #B6D2B2"></i>Pre-release</span><span><i style="background:#DCE8F6;border:1px solid #AFC6E4"></i>Best position</span>';
@@ -2818,19 +2843,26 @@ function drawChart(canvasId, type, labels, data, color, palette){
     var wrap = el('div','pr27-wrap'); host.appendChild(wrap);
     if(!rows.length){
       var e = el('div','pr27-empty');
-      e.textContent = EDIT_MODE ? 'No ' + window.PRE_YEAR + ' rows yet. Click "+ Add row" to start.' : 'No ' + window.PRE_YEAR + ' rows yet.';
+      e.textContent = 'No ' + window.PRE_YEAR + ' rows yet. Click "+ Add month" to start.';
       wrap.appendChild(e); return;
     }
-    var groups = {};
-    rows.forEach(function(r){ (groups[monthKey(r)] = groups[monthKey(r)] || []).push(r); });
-    var keys = Object.keys(groups).sort(function(a,b){ return a==='none'?1:b==='none'?-1:(a<b?-1:a>b?1:0); });
+    var groups = {}, labels = {};
+    rows.forEach(function(r){
+      var k = groupKey(r);
+      if(!groups[k]){ groups[k] = []; labels[k] = groupLabel(r); }
+      groups[k].push(r);
+    });
+    var keys = Object.keys(groups).sort(function(a,b){
+      var ra = groupRank(labels[a]), rb = groupRank(labels[b]);
+      return ra !== rb ? ra - rb : labels[a].localeCompare(labels[b]);
+    });
     lastKeys = keys;
 
     var table = el('table','pr27');
-    var cg = '<colgroup><col style="width:52px">' + COLS.map(function(c){ return '<col style="width:'+c.w+'px">'; }).join('') + (EDIT_MODE?'<col style="width:44px">':'') + '</colgroup>';
+    var cg = '<colgroup>' + COLS.map(function(c){ return '<col style="width:'+c.w+'px">'; }).join('') + (EDIT_MODE?'<col style="width:44px">':'') + '</colgroup>';
     table.innerHTML = cg;
     var thead = el('thead'), hr = el('tr');
-    hr.innerHTML = '<th></th>' + COLS.map(function(c){ return '<th>'+c.label+'</th>'; }).join('') + (EDIT_MODE?'<th></th>':'');
+    hr.innerHTML = COLS.map(function(c){ return '<th>'+c.label+'</th>'; }).join('') + (EDIT_MODE?'<th></th>':'');
     thead.appendChild(hr); table.appendChild(thead);
     var tb = el('tbody');
     keys.forEach(function(k){
@@ -2838,7 +2870,7 @@ function drawChart(canvasId, type, labels, data, color, palette){
         var da=startOf(a)||'9999', db=startOf(b)||'9999';
         return da===db ? String(a.game||'').localeCompare(String(b.game||'')) : (da<db?-1:1);
       });
-      var label = k==='none' ? 'No date' : MN[+k.slice(5)-1] + (k.slice(0,4)!==String(window.PRE_YEAR) ? ' ' + k.slice(0,4) : '');
+      var label = labels[k];
 
       /* Clickable month header: click to expand / collapse this month. */
       var collapsed = !q && collapsedMonths.has(mKey(k));
@@ -2846,11 +2878,21 @@ function drawChart(canvasId, type, labels, data, color, palette){
       items.forEach(function(r){ var t = typeOf(r) || 'No type'; tc[t] = (tc[t]||0) + 1; });
       var typeSummary = Object.keys(tc).map(function(t){ return tc[t] + ' ' + t; }).join(' · ');
       var ht = el('tr','pr27-month-head' + (collapsed ? ' collapsed' : ''));
-      var htd = el('td'); htd.colSpan = COLS.length + 1 + (EDIT_MODE ? 1 : 0);
-      htd.innerHTML = '<span class="chev">' + (collapsed ? '▸' : '▾') + '</span>' +
+      var htd = el('td'); htd.colSpan = COLS.length + (EDIT_MODE ? 1 : 0);
+      htd.innerHTML = '<div class="mh-inner"><span class="chev">' + (collapsed ? '▸' : '▾') + '</span>' +
         '<span class="mh-name">' + escapeHtml(label) + '</span>' +
         '<span class="mh-count">' + items.length + ' row' + (items.length===1?'':'s') + '</span>' +
-        '<span class="mh-types">' + escapeHtml(typeSummary) + '</span>';
+        '<span class="mh-types">' + escapeHtml(typeSummary) + '</span>' +
+        '<button type="button" class="mh-btn mh-add" data-act="add">+ Add game</button>' +
+        (label !== NO_DATE ? '<button type="button" class="mh-btn" data-act="rename" title="Rename this month">✎ Rename</button>' : '') +
+        '</div>';
+      htd.querySelector('[data-act="add"]').addEventListener('click', function(e){
+        e.stopPropagation();
+        collapsedMonths.delete(mKey(k)); saveCollapsed();
+        addRow27(label === NO_DATE ? null : label);
+      });
+      var rn = htd.querySelector('[data-act="rename"]');
+      if(rn) rn.addEventListener('click', function(e){ e.stopPropagation(); renameMonth27(label, items); });
       ht.appendChild(htd);
       ht.addEventListener('click', function(){
         var mk = mKey(k);
@@ -2864,10 +2906,6 @@ function drawChart(canvasId, type, labels, data, color, palette){
         var tr = el('tr'); tr.dataset.id = r.id;
         var t = typeOf(r).toLowerCase();
         tr.className = (t==='exclusive'?'t-exclusive':(t==='best position'?'t-best':(t?'t-prerelease':'')));
-        if(i===0){
-          var mc = el('td','month-cell'); mc.rowSpan = items.length;
-          mc.innerHTML = '<span>'+escapeHtml(label)+'</span>'; tr.appendChild(mc);
-        }
         COLS.forEach(function(c){
           var td = el('td'); td.dataset.col = c.key;
           var f = makeField('pre_release', r, c, 'pre27');
@@ -2894,20 +2932,46 @@ function drawChart(canvasId, type, labels, data, color, palette){
     table.appendChild(tb); wrap.appendChild(table);
   }
 
-  async function addRow27(){
+  /* "+ Add month": type a month name (or any name), and a new month group
+     opens with a first blank row inside it, ready for a game. */
+  function addMonth27(){
+    var input = window.prompt('Month name (for example: February). Any name works.');
+    if(input === null) return;
+    var name = input.trim();
+    if(!name) return;
+    var existing = (state.pre_release||[]).find(function(r){
+      return rowYear(r) === String(window.PRE_YEAR) && groupKey(r) === name.toLowerCase();
+    });
+    if(existing) name = groupLabel(existing);
+    collapsedMonths.delete(window.PRE_YEAR + '|' + name.toLowerCase()); saveCollapsed();
+    addRow27(name);
+  }
+
+  /* Rename a month: moves every row in the group to the new name. */
+  function renameMonth27(oldLabel, items){
+    var input = window.prompt('Rename "' + oldLabel + '" to:', oldLabel);
+    if(input === null) return;
+    var name = input.trim();
+    if(!name || name === oldLabel) return;
+    items.forEach(function(r){ r.month_group = name; commit('pre_release', r, 'pre27'); });
+    render27();
+  }
+
+  async function addRow27(group){
     var blank = {id: crypto.randomUUID()};
     TABLES.pre_release.columns.forEach(function(c){ blank[c.key] = null; });
     blank.section = 'Pre-Release Positions';
     if(window.PRE_YEAR !== LEGACY_YEAR) blank.year = String(window.PRE_YEAR);
     blank.commitment_type = 'Pre-release';
     blank.start_date = null; blank.end_date = null; blank.change_ticket = null;
+    blank.month_group = group || null;
     state.pre_release.push(blank);
     persistLocal('pre_release');
     window.renderPrerelease();
     if(ONLINE_MODE){
       var res = await supa.from('pre_release').insert(blank).select();
       if(res.error){
-        reportError('Could not save the new Pre-Release row to the shared database: ' + res.error.message + '. Add the new columns in Supabase (see the SQL provided), then try again.');
+        reportError('Could not save the new Pre-Release row to the shared database: ' + res.error.message + '. If it mentions "month_group", run this once in the Supabase SQL editor: alter table pre_release add column month_group text;');
       }
     }
   }
@@ -2989,7 +3053,12 @@ function drawChart(canvasId, type, labels, data, color, palette){
   .pr27-month-head .chev{display:inline-block;width:18px;font-size:12px;}
   .pr27-month-head .mh-name{font-size:15px;font-weight:800;margin-right:12px;}
   .pr27-month-head .mh-count{font-size:11.5px;font-weight:700;background:#fff;border:1px solid #B9C5D6;border-radius:999px;padding:2px 10px;margin-right:10px;}
-  .pr27-month-head .mh-types{font-size:12px;font-weight:600;color:var(--muted);}
+  .pr27-month-head .mh-types{font-size:12px;font-weight:600;color:var(--muted);margin-right:14px;}
+  .pr27-month-head .mh-inner{position:sticky;left:14px;display:inline-flex;align-items:center;}
+  .pr27-month-head .mh-btn{font-family:inherit;font-size:11.5px;font-weight:700;cursor:pointer;border-radius:7px;padding:4px 10px;margin-right:6px;border:1px solid #9FB1C9;background:#fff;color:#1A3560;}
+  .pr27-month-head .mh-btn:hover{background:#EEF2F8;}
+  .pr27-month-head .mh-add{background:#22406E;border-color:#22406E;color:#fff;}
+  .pr27-month-head .mh-add:hover{background:#2F5590;}
 </style>
 <!-- DESIGN-V5:END -->
 </body>
